@@ -214,8 +214,26 @@ export BROWSER=/usr/local/bin/edge-wsl
 
 alias cld="claude --allow-dangerously-skip-permissions"
 
-# SSH to rei-wsl over Tailscale, forwarding local ports 8000 and 8001 to rei-wsl's localhost
-alias ssh-rei="tailscale ssh rei-wsl -L 8000:localhost:8000 -L 8001:localhost:8001"
+# Pass stdin through to stdout, and open the first Tailscale login link seen
+# in it in Edge profile $1. Used to auto-open Tailscale SSH's "additional check" link.
+_open_tailscale_login() {
+  local line opened=
+  while IFS= read -r line || [[ -n $line ]]; do
+    printf '%s\n' "$line"
+    if [[ -z $opened && $line =~ (https://login\.tailscale\.com/[^[:space:]]+) ]]; then
+      opened=1
+      EDGE_PROFILE="$1" edge-wsl "${BASH_REMATCH[1]}" &>/dev/null &
+    fi
+  done
+}
+
+# SSH to rei-wsl over Tailscale, forwarding local ports 8000 and 8001 to rei-wsl's localhost.
+# The sign-in link Tailscale SSH prints (on stderr) opens in the personal Edge profile.
+unalias ssh-rei 2>/dev/null
+ssh-rei() {
+  tailscale ssh rei-wsl -L 8000:localhost:8000 -L 8001:localhost:8001 "$@" \
+    2> >(_open_tailscale_login "Profile 2" >&2)
+}
 
 # Log in to finance-proxy in the "Profile 2" Edge profile (last-used profile if it's gone)
 alias fpl='EDGE_PROFILE="Profile 2" finance-proxy login'
