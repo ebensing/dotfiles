@@ -282,3 +282,5 @@ updateTools() {
 }
 alias update_tools=updateTools
 alias uts=updateTools
+
+alias fmp='aws sso login --sso-session fmp'
