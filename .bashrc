@@ -114,6 +114,8 @@ aws=`which aws`
 if [ $aws ]; then
   # command completion for awscli
   complete -C aws_completer aws
+  # SSO login via device code: prints a URL to approve from any device
+  alias awsl='aws sso login --sso-session ebensing --use-device-code --no-browser'
 fi
 
 export EDITOR=vim
