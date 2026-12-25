@@ -114,8 +114,32 @@ aws=`which aws`
 if [ $aws ]; then
   # command completion for awscli
   complete -C aws_completer aws
-  # SSO login via device code: prints a URL to approve from any device
-  alias awsl='aws sso login --sso-session ebensing --use-device-code --no-browser'
+  # SSO login via device code: prints a URL to approve from any device, and
+  # pushes the URL and code to the phone through a Home Assistant webhook if
+  # ~/.config/awsl/ha-webhook-url exists (kept out of this repo).
+  awsl() {
+    local hook_file=~/.config/awsl/ha-webhook-url
+    local hook=""
+    [ -r "$hook_file" ] && hook=$(<"$hook_file")
+    aws sso login --sso-session ebensing --use-device-code --no-browser "$@" 2>&1 |
+    {
+      local line code=""
+      while IFS= read -r line; do
+        printf '%s\n' "$line"
+        [ -n "$hook" ] || continue
+        if [[ $line =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}$ ]]; then
+          code=$line
+        elif [[ -n $code && $line =~ ^https:// ]]; then
+          # The URL printed after the code is the one that autofills it
+          curl -fsS -m 10 -X POST -H 'Content-Type: application/json' \
+            -d "$(printf '{"url":"%s","code":"%s","host":"%s"}' "$line" "$code" "$(hostname)")" \
+            "$hook" >/dev/null || echo "awsl: Home Assistant push failed" >&2
+          hook=""
+        fi
+      done
+    }
+    return "${PIPESTATUS[0]}"
+  }
 fi
 
 export EDITOR=vim
